@@ -32,10 +32,9 @@ See `.env.example`. In production `SESSION_SECRET` is required, and cookies are 
 - Helmet headers with a strict CSP (no third-party scripts; Bootstrap and Leaflet are served from `node_modules`).
 - Query operator injection blocked (`sanitizeFilter`); forms are whitelisted field by field.
 - Uploads are checked by file signature (JPEG/PNG/GIF/WebP only, 5MB max) and stored under random names.
-- Reset tokens are random, stored hashed, single use and expire after 1 hour.
+- Reset tokens are random, stored hashed, single use and expire after 1 hour; a reset signs out all existing sessions, and the response timing does not reveal whether an email is registered.
 
 ## Known limits
 
 - Uploads are stored on local disk (`UPLOAD_DIR`); on hosts with ephemeral disks move `lib/storage.js` to S3/Cloudinary.
 - Address lookup uses the public Nominatim service (about 1 request/second); use your own geocoder for heavy traffic.
-- Password reset does not sign out existing sessions.

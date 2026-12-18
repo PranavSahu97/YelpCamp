@@ -49,9 +49,20 @@ async function post(agent, url, fields) {
     return agent.post(url).type("form").send({ ...fields, _csrf });
 }
 
+async function until(condition) {
+    for (let i = 0; i < 100 && !condition(); i++) await new Promise((r) => setTimeout(r, 20));
+}
+
 async function del(agent, url) {
     const _csrf = await csrf(agent);
     return agent.delete(url).type("form").send({ _csrf });
+}
+
+async function signupLogin(username, password) {
+    const agent = request.agent(app);
+    const res = await post(agent, "/login", { username, password });
+    assert.strictEqual(res.headers.location, "/campgrounds");
+    return agent;
 }
 
 async function signup(name) {
@@ -300,6 +311,7 @@ test("password reset: emailed single-use expiring link, no enumeration", async (
     const unknown = await post(anon, "/forgot", { email: "ghost@example.com" });
     const known = await post(anon, "/forgot", { email: "ResetMe@Example.com" });
     assert.strictEqual(unknown.headers.location, known.headers.location);
+    await until(() => mailer.outbox.length >= 1);
     assert.strictEqual(mailer.outbox.length, 1);
     assert.strictEqual(mailer.outbox[0].to, "resetme@example.com");
 
@@ -311,7 +323,11 @@ test("password reset: emailed single-use expiring link, no enumeration", async (
     assert.strictEqual((await anon.get("/reset/" + "0".repeat(64))).status, 302);
     assert.match((await post(anon, "/reset/" + token, { password: "short" })).text, /Password must be/);
 
+    const stale = await signupLogin("resetme", "password123");   // session issued before the reset
+    assert.strictEqual((await stale.get("/campgrounds/new")).status, 200);
+
     assert.strictEqual((await post(anon, "/reset/" + token, { password: "brand-new-pass" })).headers.location, "/login");
+    assert.strictEqual((await stale.get("/campgrounds/new")).status, 302, "old sessions are signed out");
     assert.strictEqual((await post(anon, "/login", { username: "resetme", password: "password123" })).headers.location, "/login");
     assert.strictEqual((await post(anon, "/login", { username: "resetme", password: "brand-new-pass" })).headers.location, "/campgrounds");
 
@@ -319,6 +335,7 @@ test("password reset: emailed single-use expiring link, no enumeration", async (
 
     // expiry
     await post(anon, "/forgot", { email: "resetme@example.com" });
+    await until(() => mailer.outbox.length >= 2);
     const token2 = mailer.outbox[1].text.match(/reset\/([a-f0-9]{64})/)[1];
     await User.updateOne({ username: "resetme" }, { resetPasswordExpires: new Date(Date.now() - 1000) });
     assert.strictEqual((await anon.get("/reset/" + token2)).status, 302, "expired token rejected");

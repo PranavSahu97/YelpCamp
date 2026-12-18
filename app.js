@@ -86,8 +86,17 @@ app.use(flash());
 app.use(passport.initialize());
 app.use(passport.session());
 passport.use(new LocalStrategy(User.authenticate()));
-passport.serializeUser(User.serializeUser());
-passport.deserializeUser(User.deserializeUser());
+// The session carries the user's sessionVersion; a password reset bumps it, which
+// invalidates every session issued before the reset.
+passport.serializeUser((user, done) => done(null, { u: user.username, v: user.sessionVersion || 0 }));
+passport.deserializeUser(async (data, done) => {
+    try {
+        const user = data && typeof data === "object" ? await User.findByUsername(String(data.u)) : null;
+        done(null, user && (user.sessionVersion || 0) === data.v ? user : false);
+    } catch (err) {
+        done(err);
+    }
+});
 
 app.use(function (req, res, next) {
     res.locals.currentUser = req.user;

@@ -86,24 +86,28 @@ router.get("/forgot", function (req, res) {
     res.render("forgot.ejs", { title: "Forgot password" });
 });
 
-router.post("/forgot", async function (req, res) {
-    const email = String(req.body.email || "").trim().toLowerCase();
+async function sendResetEmail(email) {
     const user = EMAIL_RE.test(email) ? await User.findOne({ email }) : null;
-    if (user) {
-        const token = crypto.randomBytes(32).toString("hex");
-        user.resetPasswordToken = sha256(token);
-        user.resetPasswordExpires = new Date(Date.now() + RESET_TTL_MS);
-        await user.save();
-        // Link base comes from config, never from the request Host header
-        const base = (process.env.BASE_URL || "http://localhost:" + (process.env.PORT || 3000)).replace(/\/$/, "");
-        await sendMail({
-            to: user.email,
-            subject: "Reset your YelpCamp password",
-            text: "Open this link within 1 hour to choose a new password:\n\n" + base + "/reset/" + token +
-                "\n\nIf you didn't ask for this, ignore this email."
-        });
-    }
-    // Same response whether or not the account exists (no user enumeration)
+    if (!user) return;
+    const token = crypto.randomBytes(32).toString("hex");
+    user.resetPasswordToken = sha256(token);
+    user.resetPasswordExpires = new Date(Date.now() + RESET_TTL_MS);
+    await user.save();
+    // Link base comes from config, never from the request Host header
+    const base = (process.env.BASE_URL || "http://localhost:" + (process.env.PORT || 3000)).replace(/\/$/, "");
+    await sendMail({
+        to: user.email,
+        subject: "Reset your YelpCamp password",
+        text: "Open this link within 1 hour to choose a new password:\n\n" + base + "/reset/" + token +
+            "\n\nIf you didn't ask for this, ignore this email."
+    });
+}
+
+router.post("/forgot", function (req, res) {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    // Lookup, token and email all happen in the background so the response and its timing
+    // are identical whether or not the account exists (no user enumeration).
+    sendResetEmail(email).catch((err) => console.error("password reset email failed:", err.message));
     req.flash("success", "If that email is registered, a reset link has been sent.");
     res.redirect("/login");
 });
@@ -137,6 +141,7 @@ router.post("/reset/:token", async function (req, res) {
     await user.setPassword(password);
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
+    user.sessionVersion = (user.sessionVersion || 0) + 1;   // sign out every existing session
     await user.save();
     req.flash("success", "Password updated. You can log in now.");
     res.redirect("/login");
