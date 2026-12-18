@@ -4,63 +4,60 @@ var Comment = require("../models/comment");
 //all the middleware goes here
 var middlewareObj = {};
 
-middlewareObj.checkCampgroundOwnership = async function(req,res,next) {
-    //check if user is logged in?
-    if (req.isAuthenticated()) {
+// Express 5 removed res.redirect("back"). Only follow a same-host Referer, else fall back.
+middlewareObj.back = function(req, res, fallback) {
+    var target = fallback || "/campgrounds";
+    var referer = req.get("Referer");
+    if (referer) {
         try {
-            const foundCampground = await Campground.findById(req.params.id);
-            //does user own the campground?
-            //console.log(foundCampground.author.id);   -> returns a mongoose object
-            //console.log(req.user._id);                -> returns a string. Both cannot be compared directly
-
-            if (foundCampground.author.id.equals(req.user._id)) {
-                next();
-            } else {
-                //otherwise , redirect
-                req.flash("error", "You don't have the permission to do that");
-                res.redirect("back");
+            var url = new URL(referer);
+            if (url.host === req.get("Host")) {
+                target = url.pathname + url.search;
             }
         } catch (err) {
-            req.flash("error", "Campground not found");
-            res.redirect("back");
+            // malformed Referer: use fallback
         }
     }
-    else {
-        //if not redirect somewhere
+    res.redirect(target);
+};
+
+middlewareObj.checkCampgroundOwnership = async function(req,res,next) {
+    if (!req.isAuthenticated()) {
         req.flash("error", "You need to be logged in to do that");
-        res.redirect("back");  //take user back to where they came from i.e previous page
+        return middlewareObj.back(req, res);
     }
+    try {
+        const foundCampground = await Campground.findById(req.params.id);
+        if (foundCampground && foundCampground.author.id && foundCampground.author.id.equals(req.user._id)) {
+            return next();
+        }
+        req.flash("error", foundCampground ? "You don't have the permission to do that" : "Campground not found");
+    } catch (err) {
+        req.flash("error", "Campground not found");
+    }
+    middlewareObj.back(req, res);
 }
 
 middlewareObj.checkCommentOwnership = async function(req,res,next) {
-    //check if user is logged in?
-    if (req.isAuthenticated()) {
-        try {
-            const foundComment = await Comment.findById(req.params.comment_id);
-            //does user own the comment?
-            //console.log(foundComment.author.id);   -> returns a mongoose object
-            //console.log(req.user._id);                -> returns a string. Both cannot be compared directly
-
-            if (foundComment.author.id.equals(req.user._id)) {
-                next();
-            } else {
-                //otherwise , redirect
-                req.flash("error", "You don't have permission to do that");
-                res.redirect("back");
-            }
-        } catch (err) {
-            res.redirect("back");
+    if (!req.isAuthenticated()) {
+        req.flash("error", "You need to be logged in to do that");
+        return middlewareObj.back(req, res);
+    }
+    try {
+        const foundComment = await Comment.findById(req.params.comment_id);
+        if (foundComment && foundComment.author.id && foundComment.author.id.equals(req.user._id)) {
+            return next();
         }
+        req.flash("error", foundComment ? "You don't have permission to do that" : "Comment not found");
+    } catch (err) {
+        req.flash("error", "Comment not found");
     }
-    else {
-        //if not redirect somewhere
-        res.redirect("back");  //take user back to where they came from i.e previous page
-    }
+    middlewareObj.back(req, res);
 }
 
 middlewareObj.isLoggedIn = function(req, res, next) {
     if (req.isAuthenticated()) {
-        return next(); //renders the new campground  for the new comment page
+        return next();
     }
     req.flash("error", "You need to be logged in to do that");
     res.redirect("/login");

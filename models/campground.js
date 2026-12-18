@@ -2,10 +2,19 @@ var mongoose = require("mongoose");
 
 //Schema Setup
 var campgroundSchema = new mongoose.Schema({
-    name: String,
-    price: String,
-    image: String,
-    description: String,
+    name: { type: String, required: true, trim: true, maxlength: 100 },
+    price: { type: String, trim: true, maxlength: 20 },
+    image: {
+        type: String,
+        trim: true,
+        maxlength: 2000,
+        // only http(s) URLs; blocks javascript:/data: URLs
+        validate: {
+            validator: function (v) { return !v || /^https?:\/\//i.test(v); },
+            message: "Image must be an http(s) URL"
+        }
+    },
+    description: { type: String, trim: true, maxlength: 2000 },
     cost: Number,
     createdAt: { type : Date, default : Date.now },
     author: {

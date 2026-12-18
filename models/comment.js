@@ -1,7 +1,7 @@
 var mongoose = require("mongoose");
 
-var commentSchema = mongoose.Schema({
-    text: String,
+var commentSchema = new mongoose.Schema({
+    text: { type: String, required: true, trim: true, maxlength: 1000 },
     createdAt: {type : Date, default : Date.now},
     author: {
         id: {
