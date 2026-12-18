@@ -1,47 +1,57 @@
-<%- include("../partials/header") %>
-    <div class="container">
-            <header class="jumbotron">
-                <div class="container">
-                    <h1><span class="glyphicon glyphicon-tent"></span> Welcome To YelpCamp!</h1>
-                    <p>View our hand-picked campgrounds from all over the world</p>
-                    <p>
-                    <a class="btn btn-primary btn-lg" href="/campgrounds/new">Add New Campground</a>
-                    </p>
-                    <p>
-                    <form action="/campgrounds" method="GET" class="form-inline" id="campground-search">
-                    <div class="form-group">
-                        <input type="text" name="search" placeholder="Campground search..." class="form-control">
-                        <input type = "submit" value="Search" class="btn btn-default">
-                    </div>
-                    </form>
-                    </p>
-                </div>
-            </header>
-    
-
-        <div class="row text-center" style="display:flex; flex-wrap:wrap;">
-            <div class ="col-md-12">
-                <% if(noMatch !== null){ %>
-                    <h3><%= noMatch %></h3>
-                <% } %>
-            </div>
-            
-           <% campgrounds.forEach(function(campground){ %>
-                <div class="col-md-3 col-sm-6">
-                    <div class="thumbnail">
-                        <img src="<%= campground.image %>">
-                        <div class="caption">
-                            <h4><%= campground.name %></h4>
-                        </div>
-                        <p>
-                            <a href="/campgrounds/<%= campground._id %>" class="btn btn-primary">More info</a>
-                        </p>
-                    </div>
-                </div>
-                
-            <% }); %>
-
-        </div>
+<%- include("../partials/header", { title: "Campgrounds" }) %>
+<header class="p-4 p-md-5 mb-4 bg-body-tertiary rounded-3">
+    <h1 class="display-6 fw-bold">Welcome to YelpCamp!</h1>
+    <p class="lead">View our hand-picked campgrounds from all over the world.</p>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="/campgrounds/new">Add new campground</a>
+        <form action="/campgrounds" method="GET" class="d-flex gap-2" role="search">
+            <input class="form-control" type="search" name="search" maxlength="100" placeholder="Search campgrounds" aria-label="Search campgrounds" value="<%= search %>">
+            <button class="btn btn-outline-secondary">Search</button>
+        </form>
     </div>
-    
+</header>
+
+<% if (noMatch) { %>
+    <p class="text-center fs-5"><%= noMatch %></p>
+<% } %>
+
+<div class="row g-4">
+    <% campgrounds.forEach(function (campground) { %>
+        <div class="col-sm-6 col-lg-4 col-xl-3">
+            <div class="card h-100">
+                <img class="card-img-top campground-thumb" src="<%= campground.image %>" alt="<%= campground.name %>" loading="lazy">
+                <div class="card-body">
+                    <h2 class="h5 card-title"><%= campground.name %></h2>
+                    <% if (campground.ratingCount > 0) { %>
+                        <p class="mb-1"><%- include("../partials/stars", { rating: campground.ratingAvg }) %>
+                            <small class="text-body-secondary">(<%= campground.ratingCount %>)</small></p>
+                    <% } %>
+                    <% if (campground.location) { %><p class="small text-body-secondary mb-0"><%= campground.location %></p><% } %>
+                </div>
+                <div class="card-footer bg-transparent border-0 pb-3">
+                    <a href="/campgrounds/<%= campground._id %>" class="btn btn-primary btn-sm">More info</a>
+                </div>
+            </div>
+        </div>
+    <% }); %>
+</div>
+
+<% if (pages > 1) {
+    const qs = (p) => "?page=" + p + (search ? "&search=" + encodeURIComponent(search) : ""); %>
+    <nav class="mt-4" aria-label="Campground pages">
+        <ul class="pagination justify-content-center">
+            <li class="page-item<%= currentPage <= 1 ? " disabled" : "" %>">
+                <a class="page-link" href="<%= qs(currentPage - 1) %>">Previous</a>
+            </li>
+            <% for (let p = 1; p <= pages; p++) { %>
+                <li class="page-item<%= p === currentPage ? " active" : "" %>">
+                    <a class="page-link" href="<%= qs(p) %>"<%- p === currentPage ? ' aria-current="page"' : "" %>><%= p %></a>
+                </li>
+            <% } %>
+            <li class="page-item<%= currentPage >= pages ? " disabled" : "" %>">
+                <a class="page-link" href="<%= qs(currentPage + 1) %>">Next</a>
+            </li>
+        </ul>
+    </nav>
+<% } %>
 <%- include("../partials/footer") %>

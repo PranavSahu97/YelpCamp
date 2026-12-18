@@ -1,0 +1,13 @@
+<div class="mb-3">
+    <label class="form-label" for="rating">Rating</label>
+    <select class="form-select" id="rating" name="comment[rating]" required>
+        <option value="" disabled<%= c.rating ? "" : " selected" %>>Choose…</option>
+        <% [5, 4, 3, 2, 1].forEach(function (n) { %>
+            <option value="<%= n %>"<%= c.rating === n ? " selected" : "" %>><%= n %> star<%= n === 1 ? "" : "s" %></option>
+        <% }) %>
+    </select>
+</div>
+<div class="mb-3">
+    <label class="form-label" for="text">Review</label>
+    <textarea class="form-control" id="text" name="comment[text]" rows="4" maxlength="1000" required><%= c.text || "" %></textarea>
+</div>

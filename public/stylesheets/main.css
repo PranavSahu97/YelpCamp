@@ -1,17 +1,4 @@
-/* select all timages within thumbnail tag */
-.thumbnail img{
-    width:100%;
-}
-
-/* to get rid of padding around image */
-.thumbnail{
-    padding:0;
-}
-
-.thumbnail .caption-full{
-    padding:9px;
-} 
-
-.delete-form {
-    display: inline;
-}
+.campground-thumb { height: 180px; object-fit: cover; }
+.campground-hero { max-height: 420px; object-fit: cover; }
+#map { height: 280px; }
+.stars { color: #f5a623; letter-spacing: 1px; }

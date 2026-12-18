@@ -6,11 +6,13 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "start": "node app.js",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "seed": "node seeds.js"
   },
   "author": "Pranav Sahu",
   "license": "ISC",
   "dependencies": {
+    "bootstrap": "^5.3.9",
     "connect-flash": "^0.1.1",
     "connect-mongo": "^6.0.0",
     "csrf-sync": "^4.2.1",
@@ -19,6 +21,7 @@
     "express-rate-limit": "^8.7.6",
     "express-session": "^1.19.0",
     "helmet": "^9.0.0",
+    "leaflet": "^1.9.4",
     "method-override": "^3.0.0",
     "moment": "^2.31.0",
     "mongoose": "^9.13.6",

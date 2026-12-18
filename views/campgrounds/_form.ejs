@@ -1,0 +1,26 @@
+<div class="mb-3">
+    <label class="form-label" for="name">Name</label>
+    <input class="form-control" id="name" type="text" name="name" maxlength="100" value="<%= c.name || "" %>" required>
+</div>
+<div class="mb-3">
+    <label class="form-label" for="price">Price per night ($)</label>
+    <input class="form-control" id="price" type="number" name="price" step="0.01" min="0" max="100000" value="<%= c.price === undefined ? "" : c.price %>" required>
+</div>
+<div class="mb-3">
+    <label class="form-label" for="location">Location</label>
+    <input class="form-control" id="location" type="text" name="location" maxlength="200" placeholder="e.g. Yosemite Valley, California" value="<%= c.location || "" %>">
+    <div class="form-text">Shown on a map when we can find it.</div>
+</div>
+<div class="mb-3">
+    <label class="form-label" for="imageFile">Photo</label>
+    <input class="form-control" id="imageFile" type="file" name="image" accept="image/jpeg,image/png,image/gif,image/webp">
+    <div class="form-text">JPEG, PNG, GIF or WebP, up to 5MB.<%= c._id ? " Leave empty to keep the current photo." : "" %></div>
+</div>
+<div class="mb-3">
+    <label class="form-label" for="imageUrl">…or image URL</label>
+    <input class="form-control" id="imageUrl" type="url" name="image" maxlength="2000" placeholder="https://" value="<%= c.image && /^https?:/.test(c.image) ? c.image : "" %>">
+</div>
+<div class="mb-3">
+    <label class="form-label" for="description">Description</label>
+    <textarea class="form-control" id="description" name="description" rows="4" maxlength="2000"><%= c.description || "" %></textarea>
+</div>

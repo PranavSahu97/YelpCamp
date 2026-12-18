@@ -1,100 +1,136 @@
-var express = require("express");
-var mongoose = require("mongoose");
-var router = express.Router();
-var Campground = require("../models/campground");
-var Comment = require("../models/comment");
-var middleware = require("../middleware");
+const express = require("express");
+const mongoose = require("mongoose");
+const router = express.Router();
+const Campground = require("../models/campground");
+const Comment = require("../models/comment");
+const middleware = require("../middleware");
+const upload = require("../middleware/upload");
+const storage = require("../lib/storage");
+const geocode = require("../lib/geocode");
 
-// Define escapeRegex function for search feature
+const PER_PAGE = 12;
+
 function escapeRegex(text) {
     return String(text).replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
-};
+}
 
 // Only these fields may be set from a form (prevents mass assignment, e.g. of author)
-function pickCampgroundFields(body) {
+function pickFields(body) {
     return {
         name: String(body.name || ""),
-        price: String(body.price || ""),
+        price: body.price === undefined || body.price === "" ? undefined : Number(body.price),
         image: String(body.image || ""),
-        description: String(body.description || "")
+        description: String(body.description || ""),
+        location: String(body.location || "")
     };
 }
 
-//INDEX - show all campgrounds
+// Stores an uploaded file (if any) and returns its URL; throws storage.UploadError for bad files.
+async function storeUpload(req) {
+    return req.file ? storage.save(req.file.buffer) : null;
+}
+
+//INDEX - list campgrounds, paginated, optional name search
 router.get("/", async function (req, res) {
-    var noMatch = null;
-    var filter = {};
-    if (req.query.search) {
-        filter.name = new RegExp(escapeRegex(String(req.query.search).slice(0, 100)), 'i');
+    const filter = {};
+    const search = req.query.search ? String(req.query.search).slice(0, 100) : "";
+    if (search) {
+        filter.name = new RegExp(escapeRegex(search), "i");
     }
-    const allCampgrounds = await Campground.find(filter);
-    if (req.query.search && allCampgrounds.length < 1) {
-        noMatch = "No campgrounds matched your search, please try again.";
-    }
-    res.render("campgrounds/index.ejs", { campgrounds: allCampgrounds, noMatch: noMatch });
+    const total = await Campground.countDocuments(filter);
+    const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+    const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), pages);
+    const campgrounds = await Campground.find(filter)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * PER_PAGE)
+        .limit(PER_PAGE);
+    res.render("campgrounds/index.ejs", {
+        campgrounds,
+        page: "campgrounds",
+        currentPage: page,
+        pages,
+        search,
+        noMatch: search && total < 1 ? "No campgrounds matched your search, please try again." : null
+    });
 });
 
-//CREATE - add new campgrounds to DB
-router.post("/", middleware.isLoggedIn, async function (req, res) {
-    var newCampground = pickCampgroundFields(req.body);
-    newCampground.author = {
-        id: req.user._id,
-        username: req.user.username
-    };
+//CREATE
+router.post("/", middleware.isLoggedIn, upload, async function (req, res) {
+    const data = pickFields(req.body);
+    let uploaded = null;
     try {
-        await Campground.create(newCampground);
+        uploaded = await storeUpload(req);
+        if (uploaded) data.image = uploaded;
+        const coords = await geocode(data.location);
+        if (coords) Object.assign(data, coords);
+        data.author = { id: req.user._id, username: req.user.username };
+        await Campground.create(data);
         res.redirect("/campgrounds");
     } catch (err) {
-        if (err.name !== "ValidationError") throw err;
+        if (uploaded) await storage.remove(uploaded);
+        if (err.name !== "ValidationError" && !(err instanceof storage.UploadError)) throw err;
         req.flash("error", err.message);
         res.redirect("/campgrounds/new");
     }
 });
 
-
-//NEW - show form to create campground
-router.get("/new", middleware.isLoggedIn,function (req, res) {
+//NEW
+router.get("/new", middleware.isLoggedIn, function (req, res) {
     res.render("campgrounds/new.ejs");
 });
 
-
-//SHOW-  shows more info about one campground
+//SHOW
 router.get("/:id", async function (req, res) {
-    const foundCampground = await Campground.findById(req.params.id).populate("comments");
-    if (!foundCampground) {
+    const campground = await Campground.findById(req.params.id).populate("comments");
+    if (!campground) {
         return res.status(404).render("error.ejs", { status: 404, message: "Campground not found" });
     }
-    res.render("campgrounds/show.ejs", { campground: foundCampground });
+    res.render("campgrounds/show.ejs", { campground, title: campground.name });
 });
 
-//EDIT CAMPGROUND ROUTE
+//EDIT
 router.get("/:id/edit", middleware.checkCampgroundOwnership, async function (req, res) {
-    const foundCampground = await Campground.findById(req.params.id);
-    res.render("campgrounds/edit.ejs", {campground: foundCampground});
+    const campground = await Campground.findById(req.params.id);
+    res.render("campgrounds/edit.ejs", { campground });
 });
 
-//UPDATE CAMPGROUND ROUTE
-router.put("/:id", middleware.checkCampgroundOwnership, async function (req, res) {
+//UPDATE
+router.put("/:id", middleware.checkCampgroundOwnership, upload, async function (req, res) {
+    const campground = await Campground.findById(req.params.id);
+    const data = pickFields(req.body);
+    let uploaded = null;
     try {
-        await Campground.findByIdAndUpdate(req.params.id, pickCampgroundFields(req.body.campground || {}), { runValidators: true });
-        res.redirect("/campgrounds/" + req.params.id);
+        uploaded = await storeUpload(req);
+        if (uploaded) data.image = uploaded;
+        else if (!data.image) data.image = campground.image;   // keep current image
+        if (data.location !== (campground.location || "")) {
+            const coords = await geocode(data.location);
+            data.lat = coords ? coords.lat : undefined;
+            data.lng = coords ? coords.lng : undefined;
+        }
+        const oldImage = campground.image;
+        campground.set(data);
+        await campground.save();
+        if (data.image !== oldImage) await storage.remove(oldImage);
+        res.redirect("/campgrounds/" + campground._id);
     } catch (err) {
-        if (err.name !== "ValidationError") throw err;
+        if (uploaded) await storage.remove(uploaded);
+        if (err.name !== "ValidationError" && !(err instanceof storage.UploadError)) throw err;
         req.flash("error", err.message);
-        res.redirect("/campgrounds/" + req.params.id + "/edit");
+        res.redirect("/campgrounds/" + campground._id + "/edit");
     }
 });
 
-//DESTROY CAMPGROUND ROUTE
+//DESTROY
 router.delete("/:id", middleware.checkCampgroundOwnership, async function (req, res) {
     const campground = await Campground.findById(req.params.id);
     if (campground) {
         // trusted(): developer-built operator, exempt from sanitizeFilter
         await Comment.deleteMany({ _id: mongoose.trusted({ $in: campground.comments }) });
         await campground.deleteOne();
+        await storage.remove(campground.image);
     }
     res.redirect("/campgrounds");
 });
-
 
 module.exports = router;

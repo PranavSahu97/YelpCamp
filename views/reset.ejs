@@ -1,0 +1,15 @@
+<%- include("partials/header") %>
+<div class="row justify-content-center">
+    <div class="col-md-5 col-lg-4">
+        <h1 class="h2 text-center mb-4">Choose a new password</h1>
+        <form action="/reset/<%= token %>" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <div class="mb-3">
+                <label class="form-label" for="password">New password</label>
+                <input class="form-control" id="password" type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+            </div>
+            <button class="btn btn-primary w-100">Update password</button>
+        </form>
+    </div>
+</div>
+<%- include("partials/footer") %>

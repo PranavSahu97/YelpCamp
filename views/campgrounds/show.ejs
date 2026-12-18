@@ -1,64 +1,70 @@
-<%- include("../partials/header") %>
-
-<div class="container">
-    <div class="row">
-        <div class="col-md-3">
-            <p class="lead">YelpCamp</p>
-            <div class="list-group">
-                <li class="list-group-item active">Info 1</li>
-                <li class="list-group-item">Info 2</li>
-                <li class="list-group-item">Info 3</li>
+<%- include("../partials/header", { map: campground.lat !== undefined && campground.lng !== undefined }) %>
+<div class="row g-4">
+    <div class="col-lg-4">
+        <h2 class="h5">YelpCamp</h2>
+        <% if (campground.lat !== undefined && campground.lng !== undefined) { %>
+            <div id="map" class="rounded border" data-lat="<%= campground.lat %>" data-lng="<%= campground.lng %>" data-name="<%= campground.name %>" role="region" aria-label="Map of <%= campground.name %>"></div>
+        <% } else if (campground.location) { %>
+            <p class="text-body-secondary">Map unavailable for “<%= campground.location %>”.</p>
+        <% } %>
+    </div>
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <img class="card-img-top campground-hero" src="<%= campground.image %>" alt="<%= campground.name %>">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <h1 class="h3"><%= campground.name %></h1>
+                    <span class="fs-5">$<%= campground.price %>/night</span>
+                </div>
+                <% if (campground.ratingCount > 0) { %>
+                    <p><%- include("../partials/stars", { rating: campground.ratingAvg }) %>
+                        <small class="text-body-secondary"><%= campground.ratingAvg %> from <%= campground.ratingCount %> review<%= campground.ratingCount === 1 ? "" : "s" %></small></p>
+                <% } %>
+                <% if (campground.location) { %><p class="text-body-secondary mb-2"><%= campground.location %></p><% } %>
+                <p><%= campground.description %></p>
+                <p class="mb-3"><em>Submitted by <%= campground.author.username %>, <%= moment(campground.createdAt).fromNow() %></em></p>
+                <% if (currentUser && campground.author.id && campground.author.id.equals(currentUser._id)) { %>
+                    <div class="d-flex gap-2">
+                        <a class="btn btn-sm btn-warning" href="/campgrounds/<%= campground._id %>/edit">Edit</a>
+                        <form action="/campgrounds/<%= campground._id %>?_method=DELETE" method="POST">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                            <button class="btn btn-sm btn-danger">Delete</button>
+                        </form>
+                    </div>
+                <% } %>
             </div>
         </div>
-        <div class="col-md-9">
-            <div class="thumbnail">
-                <img class="image-responsive" src="<%= campground.image %>">
-                <div class="caption-full">
-                    <h4 class="pull-right">$<%= campground.price %>/night</h4>
-                    <h4><a><%=campground.name %></a></h4>
-                    <p><%=campground.description %></p>
-                    <p>
-                        <em>Submitted By <%= campground.author.username %>, <%= moment(campground.createdAt).fromNow() %></em>
-                    </p>
-                    <!-- foundCampground.author.id.equals(req.user._id) -->
-                    <% if(currentUser && campground.author.id.equals(currentUser._id)){ %>
-                        <a class="btn btn-xs btn-warning" href="/campgrounds/<%=campground._id%>/edit">Edit</a>
-                        <form class="delete-form"action="/campgrounds/<%=campground._id%>?_method=DELETE" method="POST">
-                            <button class="btn btn-xs btn-danger">Delete</button>
-                        </form>
-                    <% } %>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="text-end mb-3">
+                    <a class="btn btn-success" href="/campgrounds/<%= campground._id %>/comments/new">Add new review</a>
                 </div>
-            </div>
-            <div class="well">
-                <div class="text-right">
-                    <a class="btn btn-success" href="/campgrounds/<%=campground._id%>/comments/new">Add New Comment</a>
-                </div>
-                <hr>
-                <% campground.comments.forEach(function(comment){ %>
-                    <div class="row">
-                        <div class="col-md-12">
+                <% campground.comments.forEach(function (comment) { %>
+                    <div class="border-top pt-3 mb-3">
+                        <div class="d-flex justify-content-between">
                             <strong><%= comment.author.username %></strong>
-                            <span class="pull-right"><%= moment(comment.createdAt).fromNow() %></span>
-                            <p>
-                                <%= comment.text %>
-                            </p> 
-                            <% if(currentUser && comment.author.id.equals(currentUser._id)){ %>
-                                <a class="btn btn-xs btn-warning" 
-                                    href="/campgrounds/<%=campground._id%>/comments/<%=comment._id%>/edit">
-                                    Edit
-                                </a>
-                                <form class="delete-form" action="/campgrounds/<%=campground._id%>/comments/<%=comment._id%>?_method=DELETE", method="POST">
-                                    <input class="btn btn-xs btn-danger" type="submit" value="Delete">
-                                </form>
-                            <% } %>
+                            <span class="text-body-secondary small"><%= moment(comment.createdAt).fromNow() %></span>
                         </div>
+                        <% if (comment.rating) { %><div><%- include("../partials/stars", { rating: comment.rating }) %></div><% } %>
+                        <p class="mb-2"><%= comment.text %></p>
+                        <% if (currentUser && comment.author.id && comment.author.id.equals(currentUser._id)) { %>
+                            <div class="d-flex gap-2">
+                                <a class="btn btn-sm btn-warning" href="/campgrounds/<%= campground._id %>/comments/<%= comment._id %>/edit">Edit</a>
+                                <form action="/campgrounds/<%= campground._id %>/comments/<%= comment._id %>?_method=DELETE" method="POST">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                                    <button class="btn btn-sm btn-danger">Delete</button>
+                                </form>
+                            </div>
+                        <% } %>
                     </div>
                 <% }) %>
             </div>
         </div>
     </div>
 </div>
-
-
-
+<% if (campground.lat !== undefined && campground.lng !== undefined) { %>
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="/js/map.js"></script>
+<% } %>
 <%- include("../partials/footer") %>

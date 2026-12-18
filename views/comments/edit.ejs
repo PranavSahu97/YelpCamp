@@ -1,19 +1,13 @@
-<%- include("../partials/header") %>
-<div class="container">
-    <div class="row">
-        <h1 style="text-align:center">Edit Comment</h1>
-        <div style="width: 30%; margin:25px auto">
-            <form action="/campgrounds/<%=campground_id %>/comments/<%=comment._id %>?_method=PUT" method="POST">
-                <div class="form-group">
-                    <input class="form-control" type="text" name="comment[text]" value="<%= comment.text %>">
-                </div>
-                                
-                <div class="form-group">
-                    <button class="btn btn-lg btn-primary btn-block">Submit!</button>
-                </div>
-            </form>
-            <a href="/campgrounds">Go Back</a>
-        </div>
+<%- include("../partials/header", { title: "Edit review" }) %>
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1 class="h2 text-center mb-4">Edit review</h1>
+        <form action="/campgrounds/<%= campground_id %>/comments/<%= comment._id %>?_method=PUT" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <%- include("_form", { c: comment }) %>
+            <button class="btn btn-primary w-100">Save changes</button>
+        </form>
+        <p class="mt-3"><a href="/campgrounds/<%= campground_id %>">Go back</a></p>
     </div>
 </div>
 <%- include("../partials/footer") %>

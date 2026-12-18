@@ -1,24 +1,24 @@
-var express = require("express");
-var router = express.Router({mergeParams: true}); //solves the undefinded problem
-var Campground = require("../models/campground");
-var Comment = require("../models/comment");
-var middleware = require("../middleware");
+const express = require("express");
+const router = express.Router({ mergeParams: true });
+const Campground = require("../models/campground");
+const Comment = require("../models/comment");
+const middleware = require("../middleware");
 
 function notFound(res) {
     return res.status(404).render("error.ejs", { status: 404, message: "Campground not found" });
 }
 
-//===============
-//COMMENTS ROUTES
-//==============
+function pickFields(body) {
+    const c = body.comment || {};
+    return { text: String(c.text || ""), rating: Number(c.rating) };
+}
 
 //Comments new
 router.get("/new", middleware.isLoggedIn, async function (req, res) {
     const campground = await Campground.findById(req.params.id);
     if (!campground) return notFound(res);
-    res.render("comments/new.ejs", {campground: campground});
+    res.render("comments/new.ejs", { campground });
 });
-
 
 //Comments Create
 router.post("/", middleware.isLoggedIn, async function (req, res) {
@@ -26,44 +26,45 @@ router.post("/", middleware.isLoggedIn, async function (req, res) {
     if (!campground) return notFound(res);
     try {
         const comment = await Comment.create({
-            text: String((req.body.comment || {}).text || ""),
+            ...pickFields(req.body),
             author: { id: req.user._id, username: req.user.username }
         });
         campground.comments.push(comment);
         await campground.save();
+        await Campground.refreshRating(campground._id);
         req.flash("success", "Successfully added comment");
     } catch (err) {
         if (err.name !== "ValidationError") throw err;
-        req.flash("error", "Comment text is required (max 1000 characters)");
+        req.flash("error", "A rating (1-5) and comment text (max 1000 characters) are required");
     }
     res.redirect("/campgrounds/" + campground._id);
 });
 
 //COMMENT EDIT
 router.get("/:comment_id/edit", middleware.checkCommentOwnership, async function (req, res) {
-    const foundComment = await Comment.findById(req.params.comment_id);
-    res.render("comments/edit.ejs", { campground_id: req.params.id, comment: foundComment });
+    const comment = await Comment.findById(req.params.comment_id);
+    res.render("comments/edit.ejs", { campground_id: req.params.id, comment });
 });
 
 //COMMENT UPDATE
 router.put("/:comment_id", middleware.checkCommentOwnership, async function (req, res) {
     try {
-        await Comment.findByIdAndUpdate(req.params.comment_id,
-            { text: String((req.body.comment || {}).text || "") }, { runValidators: true });
+        await Comment.findByIdAndUpdate(req.params.comment_id, pickFields(req.body), { runValidators: true });
+        await Campground.refreshRating(req.params.id);
     } catch (err) {
         if (err.name !== "ValidationError") throw err;
-        req.flash("error", "Comment text is required (max 1000 characters)");
+        req.flash("error", "A rating (1-5) and comment text (max 1000 characters) are required");
     }
     res.redirect("/campgrounds/" + req.params.id);
 });
 
-//COMMENT DESTROY ROUTE
+//COMMENT DESTROY
 router.delete("/:comment_id", middleware.checkCommentOwnership, async function (req, res) {
     await Comment.findByIdAndDelete(req.params.comment_id);
     await Campground.findByIdAndUpdate(req.params.id, { $pull: { comments: req.params.comment_id } });
-    req.flash("success", "Comments deleted");
+    await Campground.refreshRating(req.params.id);
+    req.flash("success", "Comment deleted");
     res.redirect("/campgrounds/" + req.params.id);
 });
-
 
 module.exports = router;

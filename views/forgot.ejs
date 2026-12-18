@@ -1,0 +1,16 @@
+<%- include("partials/header") %>
+<div class="row justify-content-center">
+    <div class="col-md-5 col-lg-4">
+        <h1 class="h2 text-center mb-4">Forgot password</h1>
+        <form action="/forgot" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <div class="mb-3">
+                <label class="form-label" for="email">Email</label>
+                <input class="form-control" id="email" type="email" name="email" autocomplete="email" required>
+                <div class="form-text">We'll email you a link to choose a new password.</div>
+            </div>
+            <button class="btn btn-primary w-100">Send reset link</button>
+        </form>
+    </div>
+</div>
+<%- include("partials/footer") %>
