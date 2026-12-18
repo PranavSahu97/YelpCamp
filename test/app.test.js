@@ -110,7 +110,11 @@ test("campground CRUD, ownership, no mass assignment, XSS escaped", async () => 
     // search with array param doesn't crash
     assert.strictEqual((await request(app).get("/campgrounds?search[]=a")).status, 200);
 
-    // delete
+    // deleting a campground also deletes its comments
+    await owner.post(`/campgrounds/${camp._id}/comments`).type("form").send({ comment: { text: "bye" } });
+    const [orphanId] = (await Campground.findById(camp._id)).comments;
+    assert.ok(await Comment.findById(orphanId));
     await owner.delete("/campgrounds/" + camp._id);
     assert.strictEqual(await Campground.findById(camp._id), null);
+    assert.strictEqual(await Comment.findById(orphanId), null);
 });

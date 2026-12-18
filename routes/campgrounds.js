@@ -1,4 +1,5 @@
 var express = require("express");
+var mongoose = require("mongoose");
 var router = express.Router();
 var Campground = require("../models/campground");
 var Comment = require("../models/comment");
@@ -86,9 +87,11 @@ router.put("/:id", middleware.checkCampgroundOwnership, async function (req, res
 
 //DESTROY CAMPGROUND ROUTE
 router.delete("/:id", middleware.checkCampgroundOwnership, async function (req, res) {
-    const campground = await Campground.findByIdAndDelete(req.params.id);
+    const campground = await Campground.findById(req.params.id);
     if (campground) {
-        await Comment.deleteMany({ _id: { $in: campground.comments } });
+        // trusted(): developer-built operator, exempt from sanitizeFilter
+        await Comment.deleteMany({ _id: mongoose.trusted({ $in: campground.comments }) });
+        await campground.deleteOne();
     }
     res.redirect("/campgrounds");
 });
