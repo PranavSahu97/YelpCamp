@@ -19,7 +19,9 @@ function pickFields(body) {
     return {
         name: String(body.name || ""),
         price: body.price === undefined || body.price === "" ? undefined : Number(body.price),
-        image: String(body.image || ""),
+        // Only http(s) URLs come from the form. /uploads/ paths are set solely from storage.save(),
+        // otherwise a user could point at (and later delete) someone else's uploaded file.
+        image: /^https?:\/\//i.test(String(body.image || "").trim()) ? String(body.image).trim() : "",
         description: String(body.description || ""),
         location: String(body.location || "")
     };

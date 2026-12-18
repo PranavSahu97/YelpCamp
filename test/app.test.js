@@ -241,6 +241,29 @@ test("image upload: magic-byte validation, serving, replacement and cleanup", as
     assert.ok(!fs.existsSync(file2));
 });
 
+test("a user cannot claim or delete another user's uploaded file via the image field", async () => {
+    const victim = await signup("victim");
+    const attacker = await signup("attacker");
+    const t = await csrf(victim);
+    await victim.post("/campgrounds?_csrf=" + enc(t)).field("name", "victim camp").field("price", "1").attach("image", PNG, "a.png");
+    const vCamp = await Campground.findOne({ name: "victim camp" });
+    const file = storage.UPLOAD_DIR + "/" + vCamp.image.split("/").pop();
+    assert.ok(fs.existsSync(file));
+
+    // create pointing at the victim's upload: rejected (no valid image)
+    await createCampground(attacker, { name: "steal", image: vCamp.image });
+    assert.strictEqual(await Campground.countDocuments({ name: "steal" }), 0);
+
+    // own campground, then update to the victim's path, then delete: victim's file must survive
+    await createCampground(attacker, { name: "mine" });
+    const mine = await Campground.findOne({ name: "mine" });
+    await attacker.put(`/campgrounds/${mine._id}?_csrf=${enc(await csrf(attacker))}`)
+        .field("name", "mine").field("price", "1").field("image", vCamp.image);
+    assert.strictEqual((await Campground.findById(mine._id)).image, "https://e.com/a.jpg", "path ignored, image kept");
+    await del(attacker, "/campgrounds/" + mine._id);
+    assert.ok(fs.existsSync(file), "victim file intact");
+});
+
 test("storage.detectExtension recognises images by content only", () => {
     assert.strictEqual(storage.detectExtension(PNG), "png");
     assert.strictEqual(storage.detectExtension(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(20)])), "jpg");
